@@ -1,7 +1,4 @@
-# ASP.NET Core (.NET Framework)
-# Build and test ASP.NET Core projects targeting the full .NET Framework.
-# Add steps that publish symbols, save build artifacts, and more:
-# https://docs.microsoft.com/azure/devops/pipelines/languages/dotnet-core
+# Builds and publishes .NET (NuGet) package
 
 trigger:
   tags:
@@ -17,6 +14,7 @@ variables:
 steps:
 - checkout: self 
   fetchDepth: 0
+
 - task: UseDotNet@2
   displayName: 'Install .NET SDK'
   inputs:
@@ -24,28 +22,24 @@ steps:
     version: '9.x'
 
 - task: DotNetCoreCLI@2
-  displayName: 'Restore packages'
+  displayName: 'Restore .NET packages'
   inputs:
     command: 'restore'
     projects: '$(project)'
 
 - task: DotNetCoreCLI@2
-  displayName: 'Build project'
+  displayName: 'Build .NET project'
   inputs:
     command: 'build'
     projects: '$(project)'
     arguments: '--configuration $(buildConfiguration) /p:GeneratePackageOnBuild=false'
 
-- script: |
-    git config --global user.email "azdo_ci@scanupload.net"
-    git config --global user.name "Azure DevOps CI"
-    git config --global http.postBuffer 524288000
-
-    git remote add github https://$(GITHUB_PAT)@github.com/donaldasante/scanupload.api.client.git || true
-
-    git push github HEAD:refs/heads/main
-    git push github --tags --force
-  displayName: Mirror repo to ScanUpload.Api.Client GitHub
+- task: DotNetCoreCLI@2
+  displayName: 'Run .NET tests'
+  inputs:
+    command: 'test'
+    projects: 'src/ScanUpload.Api.Client.UnitTest/ScanUpload.Api.Client.UnitTest.csproj'
+    arguments: '--configuration $(buildConfiguration) --no-build'
 
 # Extract version from the tag name (strip "release." prefix)
 - script: |
@@ -60,21 +54,24 @@ steps:
     command: 'pack'
     packagesToPack: '$(project)'
     versioningScheme: 'off'
-    arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory) /p:PackageVersion=$(PackageVersion)'
+    arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)/nuget /p:PackageVersion=$(PackageVersion)'
 
 - task: PublishBuildArtifacts@1
   displayName: 'Publish NuGet package artifact'
   inputs:
-    PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+    PathtoPublish: '$(Build.ArtifactStagingDirectory)/nuget'
     ArtifactName: 'nuget-packages'
     publishLocation: 'Container'
 
 - task: DotNetCoreCLI@2
-  displayName: 'Push Nuget Package to public nuget feed'
+  displayName: 'Push NuGet package to public feed'
   inputs:
     command: custom
     custom: nuget
     arguments: >
-      push $(Build.ArtifactStagingDirectory)/*.nupkg
+      push $(Build.ArtifactStagingDirectory)/nuget/*.nupkg
       -s https://api.nuget.org/v3/index.json
       -k $(NUGET_API_KEY)
+  condition: and(succeeded(), startsWith(variables['Build.SourceBranch'], 'refs/tags/release.'))
+
+
