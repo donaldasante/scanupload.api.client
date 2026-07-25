@@ -10,6 +10,10 @@ pool:
 
 variables:
 - group: scanupload-api-client-variables
+- name: project
+  value: 'src/ScanUpload.Api.Client/ScanUpload.Api.Client.csproj'
+- name: buildConfiguration
+  value: 'Release'
 
 steps:
 - checkout: self 
@@ -39,7 +43,7 @@ steps:
   inputs:
     command: 'test'
     projects: 'src/ScanUpload.Api.Client.UnitTest/ScanUpload.Api.Client.UnitTest.csproj'
-    arguments: '--configuration $(buildConfiguration) --no-build'
+    arguments: '--configuration $(buildConfiguration)'
 
 # Extract version from the tag name (strip "release." prefix)
 - script: |
