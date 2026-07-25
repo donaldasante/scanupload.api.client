@@ -1,25 +1,28 @@
-﻿using Microsoft.Extensions.Options;
-using ScanUpload.Api.Client.Interface;
-using ScanUpload.Api.Client.Proxy;
+using Microsoft.Extensions.Options;
 using System.Net.Http.Headers;
 using System.Text.Json;
 
-namespace ScanUpload.Api.Client.KeycloakIntegration
+namespace ScanUpload.Api.Client.Authentication.Keycloak
 {
+    /// <summary>
+    /// Default <see cref="IKeycloakClient"/> implementation that exchanges OAuth2
+    /// <c>client_credentials</c> for a bearer token by calling the Keycloak
+    /// OpenID-Connect token endpoint.
+    /// </summary>
     public sealed class KeycloakClient : IKeycloakClient, IDisposable
     {
         private readonly HttpClient? _httpClient;
-        private readonly ScanUploadProxyOptions _options;
+        private readonly KeycloakOptions _options;
         private readonly bool _ownsHttpClient;
-        private bool _disposed = false;
+        private bool _disposed;
 
         public KeycloakClient(
-            IOptions<ScanUploadProxyOptions> options,
+            IOptions<KeycloakOptions> options,
             HttpClient? httpClient = null
         )
         {
+            ArgumentNullException.ThrowIfNull(options);
             _options = options.Value ?? throw new ArgumentNullException(nameof(options));
-            _httpClient = httpClient;
             ValidateConfiguration(_options);
 
             if (httpClient is null)
@@ -51,9 +54,8 @@ namespace ScanUpload.Api.Client.KeycloakIntegration
             }
 
             using var content = new FormUrlEncodedContent(formData);
-            content.Headers.ContentType = new MediaTypeHeaderValue(
-                "application/x-www-form-urlencoded"
-            );
+            content.Headers.ContentType = new MediaTypeHeaderValue("application/x-www-form-urlencoded");
+
             using var request = new HttpRequestMessage(
                 HttpMethod.Post,
                 _options.KeycloakTokenEndpoint
@@ -68,7 +70,7 @@ namespace ScanUpload.Api.Client.KeycloakIntegration
                     .SendAsync(request, cancellationToken)
                     .ConfigureAwait(false);
                 var responseContent = await response
-                    .Content.ReadAsStringAsync()
+                    .Content.ReadAsStringAsync(cancellationToken)
                     .ConfigureAwait(false);
 
                 if (!response.IsSuccessStatusCode)
@@ -126,29 +128,30 @@ namespace ScanUpload.Api.Client.KeycloakIntegration
             }
         }
 
-        private static void ValidateConfiguration(ScanUploadProxyOptions options)
+        private static void ValidateConfiguration(KeycloakOptions options)
         {
             if (string.IsNullOrEmpty(options.KeycloakServerUrl))
-                throw new InvalidOperationException("Keycloak ServerUrl is required");
+                throw new InvalidOperationException("KeycloakServerUrl is required");
 
             if (string.IsNullOrEmpty(options.KeycloakRealm))
-                throw new InvalidOperationException("Keycloak Realm is required");
+                throw new InvalidOperationException("KeycloakRealm is required");
 
             if (string.IsNullOrEmpty(options.KeycloakClientId))
-                throw new InvalidOperationException("Keycloak ClientId is required");
+                throw new InvalidOperationException("KeycloakClientId is required");
 
             if (string.IsNullOrEmpty(options.KeycloakClientSecret))
-                throw new InvalidOperationException("Keycloak ClientSecret is required");
+                throw new InvalidOperationException("KeycloakClientSecret is required");
         }
 
         public void Dispose()
         {
-            if (!_disposed)
-            {
-                if (_ownsHttpClient)
-                    _httpClient!.Dispose();
-                _disposed = true;
-            }
+            if (_disposed)
+                return;
+
+            if (_ownsHttpClient)
+                _httpClient?.Dispose();
+
+            _disposed = true;
         }
     }
 }

@@ -1,21 +1,21 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.0;netstandard2.1</TargetFrameworks>
+    <TargetFrameworks>net8.0;net9.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <Title>ScanUpload Api Client</Title>
-    <Description>ScanUpload library to allow seamless integration into ScanUpload SAAS product</Description>
+    <Description>Lightweight .NET client for ScanUpload. Acquires OAuth2 client_credentials bearer tokens from Keycloak and exposes a single file-management download endpoint.</Description>
     <PackageId>ScanUpload.Api.Client</PackageId>
-    <Version>0.1.0-alpha.3</Version>
+    <Version>1.0.0</Version>
     <Authors>Donald Asante</Authors>
     <UserSecretsId>50006623-e581-48c8-bce7-081b0f11ca3b</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Http" Version="2.3.0" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="9.0.10" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="9.0.10" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.10" />
     <PackageReference Include="System.Text.Json" Version="9.0.10" />
   </ItemGroup>
 </Project>

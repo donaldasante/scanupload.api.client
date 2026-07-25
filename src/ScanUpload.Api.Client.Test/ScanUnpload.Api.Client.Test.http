@@ -1,31 +1,14 @@
 @ScanUnpload.Api.Client.Test_HostAddress = https://localhost:7021
-@sessionId = Y_GnHxY4MCuAFcwCTkpyVDjJx2LrkRR1Xc4VcSE-jz0
+@sessionId = tD6fkTfsLzFl7pMDLihKa0e2Xy7tThvlzkICuh-204Q
 
-GET {{ScanUnpload.Api.Client.Test_HostAddress}}/token/
-Accept: application/json
-###
-
-GET {{ScanUnpload.Api.Client.Test_HostAddress}}/cached-token/
+### Direct Keycloak call (bypasses cache)
+GET {{ScanUnpload.Api.Client.Test_HostAddress}}/token
 Accept: application/json
 
-###
-POST {{ScanUnpload.Api.Client.Test_HostAddress}}/scanupload-api/session
-Accept:application/json
-Content-Type: application/json 
+### Cached token (refreshed only when expired)
+GET {{ScanUnpload.Api.Client.Test_HostAddress}}/cached-token
+Accept: application/json
 
-{ 
-
-}
-
-###
-GET {{ScanUnpload.Api.Client.Test_HostAddress}}/scanupload-api/token
-Accept:application/json
-
-###
-GET {{ScanUnpload.Api.Client.Test_HostAddress}}/scanupload-api/file-management/download-session/{{sessionId}}
-Accept:application/json
-
-###
+### Download a session's zipped file bundle
 GET {{ScanUnpload.Api.Client.Test_HostAddress}}/download-file/{{sessionId}}
-Accept:application/json
-
+Accept: application/octet-stream

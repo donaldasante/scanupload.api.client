@@ -1,29 +1,18 @@
+using ScanUpload.Api.Client.ApiClient;
+using ScanUpload.Api.Client.Authentication.Keycloak;
 using ScanUpload.Api.Client.Extensions;
-using ScanUpload.Api.Client.Interface;
-using ScanUpload.Api.Client.KeycloakIntegration;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+// Bind both the ScanUploadApiClient section (for the download endpoint base URL)
+// and the Keycloak section (for client_credentials token acquisition).
+builder.Services.AddScanUploadApiClient(builder.Configuration);
+
 builder.Services.AddOpenApi();
-
-// Use scanupload proxy
-builder.Services.AddScanUploadProxy(builder.Configuration.GetSection("ScanUploadProxy").Bind, builder =>
-{
-    builder.AddStandardResilienceHandler();
-});
-
-builder.Services.AddScanUploadApiClient(builder.Configuration, builder =>
-{
-    builder.AddStandardResilienceHandler();
-});
+builder.Services.AddEndpointsApiExplorer();
 
 var app = builder.Build();
 
-app.UseScanUploadProxy();
-
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -31,61 +20,51 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.MapGet(
-    "/token",
-    async (IKeycloakClient keycloakClient) =>
+// Acquire a fresh token directly from Keycloak (does not touch the cache).
+app.MapGet("/token", async (IKeycloakClient keycloakClient, CancellationToken ct) =>
+{
+    try
     {
-        try
-        {
-            var token = await keycloakClient.GetClientCredentialsTokenAsync();
-            return Results.Ok(new { token.AccessToken, token.ExpiresIn });
-        }
-        catch (KeycloakException ex)
-        {
-            return Results.BadRequest(new { error = ex.Message });
-        }
+        var token = await keycloakClient.GetClientCredentialsTokenAsync(ct);
+        return Results.Ok(new { token.AccessToken, token.ExpiresIn });
     }
-);
-
-app.MapGet(
-    "/cached-token",
-    async (ITokenProvider provider) =>
+    catch (KeycloakException ex)
     {
-        try
-        {
-            var token = await provider.GetAccessTokenAsync();
-            return Results.Ok(new { token.AccessToken, token.ExpiresIn });
-        }
-        catch (KeycloakException ex)
-        {
-            return Results.BadRequest(new { error = ex.Message });
-        }
+        return Results.BadRequest(new { error = ex.ErrorCode, message = ex.Message });
     }
-);
+});
 
-app.MapGet(
-    "/download-file/{sessionId}",
-    async (string sessionId, IScanUploadApiClient scanUploadApiClient, CancellationToken cancellationToken) =>
+// Returns the cached bearer token (refreshes if needed).
+app.MapGet("/cached-token", async (ITokenProvider provider, CancellationToken ct) =>
+{
+    try
     {
-        try
-        {
-            var outputDir = Path.Combine(Environment.CurrentDirectory, "output");
-            Directory.CreateDirectory(outputDir);
-
-            await scanUploadApiClient.DownloadAsync(sessionId, async (fileName, stream, ct) =>
-            {
-                Console.WriteLine($"Received file: {fileName}");
-                await using var file = File.Create(Path.Combine(outputDir, fileName));
-                await stream.CopyToAsync(file, ct);
-            }, cancellationToken);
-
-            return Results.Ok();
-        }
-        catch (KeycloakException ex)
-        {
-            return Results.BadRequest(new { error = ex.Message });
-        }
+        var token = await provider.GetAccessTokenAsync(ct);
+        return Results.Ok(new { token.AccessToken, token.ExpiresIn });
     }
-);
+    catch (KeycloakException ex)
+    {
+        return Results.BadRequest(new { error = ex.ErrorCode, message = ex.Message });
+    }
+});
+
+// Downloads a session's zipped file bundle and writes each entry under ./output.
+app.MapGet("/download-file/{sessionId}", async (
+    string sessionId,
+    IScanUploadApiClient client,
+    CancellationToken ct) =>
+{
+    var outputDir = Path.Combine(Environment.CurrentDirectory, "output");
+    Directory.CreateDirectory(outputDir);
+
+    await client.DownloadAsync(sessionId, async (fileName, stream, cancellation) =>
+    {
+        Console.WriteLine($"Received file: {fileName}");
+        await using var fs = File.Create(Path.Combine(outputDir, fileName));
+        await stream.CopyToAsync(fs, cancellation);
+    }, ct);
+
+    return Results.Ok(new { savedTo = outputDir });
+});
 
 await app.RunAsync();

@@ -1,7 +1,10 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
-namespace ScanUpload.Api.Client.KeycloakIntegration
+namespace ScanUpload.Api.Client.Authentication.Keycloak
 {
+    /// <summary>
+    /// Standard OAuth2 / Keycloak token response payload.
+    /// </summary>
     public sealed class TokenResponse
     {
         [JsonPropertyName("access_token")]
@@ -34,14 +37,20 @@ namespace ScanUpload.Api.Client.KeycloakIntegration
         [JsonPropertyName("error_description")]
         public string? ErrorDescription { get; set; }
 
+        /// <summary>True when the response carries a usable access token.</summary>
         public bool IsSuccess => !string.IsNullOrEmpty(AccessToken) && string.IsNullOrEmpty(Error);
+
+        /// <summary>UTC timestamp the token was received (used to compute expiry).</summary>
         public DateTime ReceivedAtUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Returns <c>true</c> when the token has expired, honouring an optional
+        /// early-refresh safety margin.
+        /// </summary>
         public bool IsExpired(int earlyRefreshSeconds = 0, DateTime? nowUtc = null)
         {
             var now = nowUtc ?? DateTime.UtcNow;
             var margin = Math.Max(0, earlyRefreshSeconds);
-            // Consider a small safety margin
             return now >= ReceivedAtUtc.AddSeconds(Math.Max(0, ExpiresIn - margin));
         }
     }

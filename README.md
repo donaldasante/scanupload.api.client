@@ -1,197 +1,219 @@
-﻿# ScanUpload.Api.Client – .NET Integration Guide
+﻿# ScanUpload.Api.Client — .NET Integration Guide
 
-[ScanUpload](https://app.scanupload.net/) enables the integration and the ability to use QR codes to scan and upload files directly from a mobile device to your webapp.
-This guide explains how to integrate **ScanUpload.Api.Client** into a modern or legacy .NET application. The client library targets **.NET Standard 2.1**, making it compatible with:
+[ScanUpload](https://app.scanupload.net/) lets users scan and upload files from a mobile
+device directly into your application via QR codes.
 
--   .NET 6+
--   .NET 7
--   .NET 8
--   .NET 9 
--   .NET 10 (preview)
--   ASP.NET Core applications 
--   Older supported .NET runtimes that support .NET Standard 2.1
+**ScanUpload.Api.Client** is a lightweight .NET client that:
 
-## Front-end integrations
-This official client library is designed to work seamlessly with certain ScanUpload front-end components, such as:
--   [ScanUpload.QrCodeGenerator.React](https://github.com/donaldasante/scanupload.qrcodegenerator.react) – ScanUpload Qr code generator for React applications
+1. Acquires an OAuth2 **client_credentials** bearer token from your Keycloak realm.
+2. Downloads the zipped file bundle for a given ScanUpload session.
+
+This allows easy integration into [ScanUpload](https://app.scanupload.net/) for downloading of files for a given session to your dot net backend.
+
+The client targets **.NET 8** and **.NET 9**, making it compatible with:
+
+-   ASP.NET Core 8 / 9 web applications
+-   Worker services, console tools, and libraries
+-   Containerised and cloud deployments
 
 ## Prerequisites
 
--   [.NET SDK](https://dotnet.microsoft.com/en-us/download)
+-   [.NET SDK 9.0+](https://dotnet.microsoft.com/en-us/download)
 -   [A ScanUpload account](https://app.scanupload.net/)
--   A ScanUpload **Client ID** and **Client Secret**
+-   A ScanUpload **Client ID** and **Client Secret** issued by Keycloak
+
+## Install
 
 ```sh
-dotnet new webapi -n ScanUploadExample
-cd  ScanUploadExample
+dotnet add package ScanUpload.Api.Client
 ```
 
-This works for:
+### Visual Studio
 
--   .NET 6+
--   .NET 9 / 10 previews
--   Existing ASP.NET Core projects
-
-## Install the ScanUpload API client
-
-```sh
-dotnet add package ScanUpload.Api.Client --version 1.0.0
-dotnet add package Microsoft.Extensions.Http.Resilience
-```
-
-### Using Visual Studio
-
-1.  Right‑click the project → **Manage NuGet Packages** 
-2.  Enable **Include prerelease**   
-3.  Search for **ScanUpload.Api.Client**  
-4.  Install the latest  version   
-5.  Install **Microsoft.Extensions.Http.Resilience** (optional)
+1.  Right‑click the project → **Manage NuGet Packages**
+2.  Enable **Include prerelease**
+3.  Search for **ScanUpload.Api.Client**
+4.  Install the latest version
 
 ## Configuration
-Add the ScanUpload configuration section to `appsettings.json`:
 
-```json
-  "ScanUploadProxy": {
-    "ScanUploadTargetBaseUrl": "https://hub.scanupload.net/api/front-end",
-    "ScanUploadRoutePrefix": "/scanupload-api",
-    "ScanUploadTokenRoute": "/scanupload-api/token",
-    "ScanUploadStripRoutePrefix": true,
-    "ScanUploadRequestTimeout": "00:01:30",
-    "ScanUploadHeadersToForward": [
-      "Authorization",
-      "Content-Type",
-      "User-Agent",
-      "X-Requested-With",
-      "X-API-Key"
-    ],
-    "ScanUploadApiClient": {
-      "ScanUploadBaseUrl": "https://hub.scanupload.net"
-    },
-    "ScanUploadAdditionalHeaders": {
-      "X-Forwarded-By": "ScanUpload-Proxy",
-      "X-Proxy-Version": "1.0"
-    },
-    "KeycloakServerUrl": "https://identity.scanupload.net/",
-    "KeycloakRealm": "scanupload-hub",
-    "KeycloakScope": "openid profile email scanupload.hub"
-  }
-```
-
-🔐 For local development, store secrets using **User Secrets** instead of committing them to source control.
-
-### Configure user secrets
-Please use ASP.NET Core user secrets for local development. These values are **not** committed to source control.
-
-```sh
-dotnet user-secrets init
-```
-Add your ScanUpload credentials:
-
-```sh
-dotnet user-secrets set "ScanUploadProxy:KeycloakClientId"  "your-client-id"  
-dotnet user-secrets set "ScanUploadProxy:KeycloakClientSecret"  "your-client-secret"
-```
-This creates a `secrets.json` file in your local user profile, for example:
+Add the configuration sections below to `appsettings.json`:
 
 ```json
 {
-  "ScanUploadProxy": {
+  "ScanUploadApiClient": {
+    "ScanUploadBaseUrl": "https://hub.scanupload.net",
+    "ScanUploadRequestTimeout": "00:02:00"
+  },
+  "Keycloak": {
+    "KeycloakServerUrl": "https://identity.scanupload.net/",
+    "KeycloakRealm": "scanupload-hub",
+    "KeycloakScope": "scanupload.hub"
+  }
+}
+```
+
+> 🔐 Never commit your client secret. Use **user secrets** locally and a secret store
+> (Azure Key Vault, AWS Secrets Manager, etc.) in production.
+
+### User secrets (local development)
+
+```sh
+dotnet user-secrets init
+dotnet user-secrets set "Keycloak:KeycloakClientId"     "your-client-id"
+dotnet user-secrets set "Keycloak:KeycloakClientSecret" "your-client-secret"
+```
+
+This produces a `secrets.json` such as:
+
+```json
+{
+  "Keycloak": {
     "KeycloakClientId": "your-client-id",
     "KeycloakClientSecret": "your-client-secret"
   }
 }
 ```
-# Configure services in `Program.cs`
 
-## Register ScanUpload services
+## Quick start
 
-```csharp
-builder.Services.Configure<ScanUploadProxyOptions>(
-    builder.Configuration.GetSection("ScanUploadProxy")
-);
+### 1. Register the client in `Program.cs`
 
-builder.Services.AddScanUploadProxy(
-    builder.Configuration.GetSection("ScanUploadProxy").Bind,
-    builder =>
-    {
-        builder.AddStandardResilienceHandler();
-    }
-);
-
-builder.Services.AddScanUploadApiClient(
-    builder.Configuration,
-    builder =>
-    {
-        builder.AddStandardResilienceHandler();
-    }
-);
-```
-
-## Enable the ScanUpload proxy middleware
-Add the middleware after routing and before endpoints:
-```csharp
-app.UseScanUploadProxy();
-```
-
-## Minimal `Program.cs` example
 ```csharp
 using ScanUpload.Api.Client.Extensions;
-using ScanUpload.Api.Client.Interface;
-using ScanUpload.Api.Client.KeycloakIntegration;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<ScanUploadProxyOptions>(
-    builder.Configuration.GetSection("ScanUploadProxy")
-);
-
-builder.Services.AddScanUploadProxy(
-    builder.Configuration.GetSection("ScanUploadProxy").Bind,
-    builder =>
-    {
-        builder.AddStandardResilienceHandler();
-    }
-);
-
-builder.Services.AddScanUploadApiClient(
-    builder.Configuration,
-    builder =>
-    {
-        builder.AddStandardResilienceHandler();
-    }
-);
-
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddScanUploadApiClient(builder.Configuration);
 
 var app = builder.Build();
 
 app.UseHttpsRedirection();
-app.UseAuthorization();
-
-app.UseScanUploadProxy();
-
-app.MapControllers();
-
 app.Run();
-
 ```
+
+`AddScanUploadApiClient` does four things for you:
+
+| Concern | What is registered |
+|---|---|
+| Token acquisition | `IKeycloakClient`, `ITokenProvider` (thread-safe cache) |
+| HTTP transport | Typed `HttpClient` for `IScanUploadApiClient` |
+| Authentication | `AuthenticatedHttpClientHandler` attaches a `Bearer` token to every request |
+| Configuration binding | `KeycloakOptions` bound from the `Keycloak` section |
+
+### 2. Download a session's files
+
+```csharp
+using ScanUpload.Api.Client.ApiClient;
+
+app.MapGet("/download/{sessionId}", async (
+    string sessionId,
+    IScanUploadApiClient client,
+    CancellationToken ct) =>
+{
+    var outputDir = Path.Combine(AppContext.BaseDirectory, "downloads", sessionId);
+    Directory.CreateDirectory(outputDir);
+
+    await client.DownloadAsync(sessionId, async (fileName, stream, token) =>
+    {
+        await using var fs = File.Create(Path.Combine(outputDir, fileName));
+        await stream.CopyToAsync(fs, token);
+    }, ct);
+
+    return Results.Ok(new { savedTo = outputDir });
+});
+```
+
+`DownloadAsync` streams the response and invokes your callback once per file inside the
+zip. You decide where each entry goes — disk, blob storage, an in-memory pipeline, etc.
+
+### 3. Programmatic configuration
+
+If you prefer to bypass `IConfiguration` (for example in a console tool):
+
+```csharp
+builder.Services.AddScanUploadApiClient(
+    configureOptions: o => o.ScanUploadBaseUrl = "https://hub.scanupload.net",
+    configureKeycloak: o =>
+    {
+        o.KeycloakServerUrl    = "https://identity.scanupload.net/";
+        o.KeycloakRealm         = "scanupload-hub";
+        o.KeycloakClientId      = Environment.GetEnvironmentVariable("SU_CLIENT_ID")!;
+        o.KeycloakClientSecret  = Environment.GetEnvironmentVariable("SU_CLIENT_SECRET")!;
+        o.KeycloakScope         = "scanupload.hub";
+    });
+```
+
+## Examples
+
+### Console tool
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using ScanUpload.Api.Client.ApiClient;
+using ScanUpload.Api.Client.Extensions;
+
+var host = Host.CreateDefaultBuilder(args)
+    .ConfigureServices(services =>
+    {
+        services.AddScanUploadApiClient(
+            configureOptions: o => o.ScanUploadBaseUrl = "https://hub.scanupload.net",
+            configureKeycloak: o =>
+            {
+                o.KeycloakServerUrl    = "https://identity.scanupload.net/";
+                o.KeycloakRealm         = "scanupload-hub";
+                o.KeycloakClientId      = Environment.GetEnvironmentVariable("SU_CLIENT_ID")!;
+                o.KeycloakClientSecret  = Environment.GetEnvironmentVariable("SU_CLIENT_SECRET")!;
+                o.KeycloakScope         = "scanupload.hub";
+            });
+    })
+    .Build();
+
+var client = host.Services.GetRequiredService<IScanUploadApiClient>();
+var sessionId = args.Length > 0 ? args[0] : "demo-session";
+
+await client.DownloadAsync(sessionId, async (name, stream, ct) =>
+{
+    await using var fs = File.Create(name);
+    await stream.CopyToAsync(fs, ct);
+});
+```
+
+### Get the bearer token only
+
+```csharp
+app.MapGet("/token", async (ITokenProvider provider, CancellationToken ct) =>
+{
+    var token = await provider.GetAccessTokenAsync(ct);
+    return Results.Ok(new { token.AccessToken, token.ExpiresIn });
+});
+```
+
+`ITokenProvider.GetAccessTokenAsync` returns a cached token and refreshes it only when
+the cached token is within `KeycloakEarlyRefreshSeconds` (default `120`) of expiry.
+
+## API surface
+
+| Type | Purpose |
+|---|---|
+| `IScanUploadApiClient` | Public client contract. Currently exposes `DownloadAsync`. |
+| `ScanUploadApiClient` | Default implementation backed by `HttpClient`. |
+| `ScanUploadApiClientOptions` | `ScanUploadBaseUrl`, `ScanUploadRequestTimeout`. |
+| `IKeycloakClient` | Exchanges `client_credentials` for an access token. |
+| `KeycloakClient` | Default `IKeycloakClient` implementation. |
+| `ITokenProvider` | Thread-safe, cached token provider. |
+| `TokenProvider` | Default `ITokenProvider` implementation. |
+| `TokenResponse` | Standard OAuth2 token payload. |
+| `KeycloakException` | Typed exception with `ErrorCode` and `StatusCode`. |
+| `KeycloakOptions` | Keycloak server URL, realm, client id/secret, scope, timeouts. |
+| `AuthenticatedHttpClientHandler` | `DelegatingHandler` that attaches a `Bearer` token. |
+| `ScanUploadApiClientExtensions.AddScanUploadApiClient` | One-call DI registration. |
+| `KeycloakExtensions.AddScanUploadKeycloak` | Token pipeline only (no API client). |
 
 ## Compatibility notes
 
--   The client targets **.NET Standard 2.1**
--   Works with both **modern** and **older** ASP.NET Core applications
--   Safe to use in long‑term support (LTS) environments
--   Fully compatible with Docker and cloud deployments
-
-## Resilience and reliability (Optional)
-
-The client integrates with **Microsoft.Extensions.Http.Resilience**, providing:
-
--   Automatic retries  
--   Timeouts 
--   Circuit breakers
--   Transient fault handling
-    
-This ensures reliable communication with the ScanUpload API in production.
+-   Targets `net8.0` and `net9.0`
+-   Works with **ASP.NET Core**, worker services, and console hosts
+-   Compatible with **Docker** and **Azure / AWS / on-prem** deployments
+-   Safe for **LTS** environments

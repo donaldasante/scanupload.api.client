@@ -1,8 +1,15 @@
-﻿namespace ScanUpload.Api.Client.KeycloakIntegration
+namespace ScanUpload.Api.Client.Authentication.Keycloak
 {
+    /// <summary>
+    /// Exception type raised by <see cref="KeycloakClient"/> and <see cref="TokenProvider"/>
+    /// when an OAuth2 client_credentials request fails.
+    /// </summary>
     public sealed class KeycloakException : Exception
     {
+        /// <summary>Machine-readable error code (for example <c>keycloak_request_failed</c>).</summary>
         public string? ErrorCode { get; }
+
+        /// <summary>HTTP status code returned by Keycloak, if applicable.</summary>
         public int? StatusCode { get; }
 
         public KeycloakException(string message)
