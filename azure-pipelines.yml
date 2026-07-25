@@ -58,7 +58,8 @@ steps:
     command: 'pack'
     packagesToPack: '$(project)'
     versioningScheme: 'off'
-    arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)/nuget /p:PackageVersion=$(PackageVersion)'
+    packDirectory: '$(Build.ArtifactStagingDirectory)/nuget'
+    arguments: '--configuration $(buildConfiguration) /p:PackageVersion=$(PackageVersion)'
 
 - task: PublishBuildArtifacts@1
   displayName: 'Publish NuGet package artifact'
