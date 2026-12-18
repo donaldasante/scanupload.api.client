@@ -10,8 +10,16 @@
     <PackageId>ScanUpload.Api.Client</PackageId>
     <Version>1.0.0</Version>
     <Authors>Donald Asante</Authors>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/donaldasante/scanupload.api.client</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/donaldasante/scanupload.api.client</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <UserSecretsId>50006623-e581-48c8-bce7-081b0f11ca3b</UserSecretsId>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.16" />
